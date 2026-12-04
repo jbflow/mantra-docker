@@ -1,168 +1,77 @@
-# Mantra Docker Orchestration
+# Mantra test environment
 
-Coordinated Docker deployment for the Mantra musical intent platform.
+This repository provides isolated Docker test and build environments. It does not define
+Mantra's runtime architecture and does not start application services.
 
-## Two Workflows
+## Requirements
 
-### 1. Local Development (All repos cloned as siblings)
+- Docker Engine with Docker Compose v2
+- GNU Make
 
-Best for iterative development with live code changes.
+Node.js, npm, Python, and project dependencies are installed inside the test images. No host
+language runtime, `node_modules`, `.env` file, or host environment variable is required.
 
-```bash
-# Directory structure needed:
-# mantra/
-#   ├── musical-intent-protocol/
-#   ├── mantra-engine/
-#   ├── mantra-fe/
-#   ├── mantra-remote-script/
-#   └── mantra-docker/
+## Checkout layout
 
-cd mantra-docker
+Clone the repositories into sibling directories:
 
-# Install dependencies and start services
-make dev-up
+```text
+mantra/
+├── LiveAPI-mock/
+├── mantra-docker/
+├── mantra-engine/
+├── mantra-fe/
+├── mantra-remote-script/
+└── musical-intent-protocol/
+```
 
-# View logs
-make logs
+The local checkout paths are used as Docker build contexts, so the exact checked-out commits are
+tested. JavaScript dependencies are installed with each repository's committed `package-lock.json`;
+Python test dependencies are pinned in the relevant requirements files.
+The frontend installs its Engine and MIP dependencies at the Git commits in its lockfile, not from
+the sibling checkouts. Base image tags and operating-system packages are not pinned to immutable
+versions.
 
-# Run tests in containers
+## Run the suites
+
+From `mantra-docker/`, build the test images and run the complete supported pipeline:
+
+```sh
 make test
-
-# Stop services
-make dev-down
 ```
 
-**Benefits:**
-- Live code reloading (volume mounts)
-- Fast iteration cycle
-- Exact development environment
+Run an individual suite:
 
-**Uses:** `docker-compose.local.yml` with volume mounts to ../sibling directories
-
----
-
-### 2. Fresh Machine / Any Machine (Build from GitHub)
-
-Best for CI/CD, testing on fresh machines, or when you don't have all repos cloned.
-
-```bash
-# Only need mantra-docker cloned
-cd mantra-docker
-
-# Build all services from GitHub sources
-make build-fresh
-
-# Start services
-make dev-up-fresh
-
-# Run all tests
-make test-fresh
-
-# View logs
-make logs
+```sh
+make test-protocol
+make test-engine
+make test-frontend
+make test-liveapi-mock
+make test-remote-script
 ```
 
-**Benefits:**
-- Works on any machine with Docker
-- No need to clone all repos
-- Reproducible builds from GitHub
+The commands return non-zero on build or test failure and print test output directly. Docker caches
+image layers; rerunning a suite rebuilds only when its inputs change.
 
-**Uses:** `docker-compose.build.yml` with Dockerfile.github that clones repos during build
+## What is tested
 
----
+| Suite | Checks |
+| --- | --- |
+| `test-protocol` | MIP typecheck, lint, tests, and build |
+| `test-engine` | Engine tests and TypeScript build |
+| `test-frontend` | Frontend tests and production build |
+| `test-liveapi-mock` | Tests for the offline mock of Ableton's `Live` API |
+| `test-remote-script` | Remote Script tests with `LiveAPI-mock` mounted into the test container |
 
-## Service Endpoints
+Passing mock tests validates behavior against the mock only. They are not Ableton Live integration
+tests. For a real integration check, install the Mantra Remote Script in Ableton Live, enable it
+as a control surface, start the frontend, and verify the existing WebSocket connection and command
+round-trip in Live. See the frontend component README and the
+[LiveAPI-mock limitations](https://github.com/jbflow/LiveAPI-mock/blob/main/README.md).
 
-| Service | Port | URL |
-|---------|------|-----|
-| Frontend | 3002 | http://localhost:3002 |
-| Engine | 3001 | http://localhost:3001 |
-| Protocol | 3000 | http://localhost:3000 |
-| Remote Script | 9001 | http://localhost:9001 |
+## Runtime architecture
 
-## Dependencies
-
-Each service depends on GitHub sources:
-- **frontend** → mantra-engine (GitHub)
-- **mantra-engine** → musical-intent-protocol (GitHub)
-- **protocol** → standalone library
-- **remote-script** → standalone (Python mock API)
-
-## Commands Reference
-
-### Local Development
-- `make dev-up` - Start services with local source
-- `make test` - Run tests in containers
-- `make dev-down` - Stop services
-- `make logs` - View logs
-
-### Fresh Machine
-- `make build-fresh` - Build from GitHub sources
-- `make dev-up-fresh` - Start services from GitHub
-- `make test-fresh` - Run all tests from GitHub
-
-### Production (Pre-built Images)
-- `make build` - Build all locally
-- `make build-{protocol,engine,fe,remote}` - Build individual services
-- `make deploy` - Push images to GitHub Container Registry
-
-### Utilities
-- `make mock-api` - Run mock API server in foreground
-- `make clean` - Clean up containers and networks
-
-## Network Architecture
-
-Services communicate over `mantra-network` bridge:
-
-```
-Frontend (3002)
-    └── depends on
-    Engine (3001)
-        └── depends on
-        Protocol (3000)
-
-Remote Script (9001) - Independent
-```
-
-## Environment Variables
-
-**When services start:**
-- `ENGINE`: Sets `MIP_PROTOCOL_URL=http://protocol:3000`
-- `FRONTEND`: Sets `NEXT_PUBLIC_API_URL=http://engine:3000`
-
-## Health Checks
-
-All services include health checks:
-- Interval: 30 seconds
-- Timeout: 10 seconds
-- Retries: 3
-- Start period: 5 seconds
-
-## Workflow: Make Changes → Test → Push
-
-### Local Development Workflow
-```bash
-# 1. Make changes to any repo
-cd ../mantra-engine
-# ... edit src/...
-
-# 2. Test in container
-cd ../mantra-docker
-make test
-
-# 3. Push to GitHub
-cd ../mantra-engine
-git add .
-git commit -m "..."
-git push
-
-# 4. Services automatically use latest when rebuilt
-```
-
-### CI/CD Workflow (Coming Soon)
-GitHub Actions will:
-- Run tests on every push
-- Build Docker images
-- Push to GitHub Container Registry
-- Trigger deployments
-
+The frontend imports Mantra Engine as an in-process library. Engine interprets/contextualizes
+commands and produces MIP intents; the frontend sends them directly to the Ableton Remote Script
+using the existing WebSocket integration. MIP is the typed contract. This test environment adds
+no Engine server, protocol service, or new runtime communication boundary.

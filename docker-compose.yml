@@ -1,95 +1,38 @@
 services:
-  protocol:
-    image: ghcr.io/jbflow/musical-intent-protocol:latest
-    platform: linux/amd64
-    container_name: mantra-protocol
-    networks:
-      - mantra-network
-    ports:
-      - "3000:3000"
-    healthcheck:
-      test: ["CMD", "node", "-e", "console.log('healthy')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+  protocol-test:
+    image: mantra-protocol-test:local
+    build:
+      context: ../musical-intent-protocol
+      dockerfile: Dockerfile
 
-  engine:
-    image: ghcr.io/jbflow/mantra-engine:latest
-    platform: linux/amd64
-    container_name: mantra-engine
-    networks:
-      - mantra-network
-    ports:
-      - "3001:3000"
-    depends_on:
-      protocol:
-        condition: service_healthy
-    environment:
-      - MIP_PROTOCOL_URL=http://protocol:3000
-    healthcheck:
-      test: ["CMD", "node", "-e", "console.log('healthy')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
-    command: ["npm", "run", "test"]
+  engine-test:
+    image: mantra-engine-test:local
+    build:
+      context: ../mantra-engine
+      dockerfile: Dockerfile
 
-  frontend:
-    image: ghcr.io/jbflow/mantra-fe:latest
-    platform: linux/amd64
-    container_name: mantra-frontend
-    networks:
-      - mantra-network
-    ports:
-      - "3002:3000"
-    depends_on:
-      engine:
-        condition: service_healthy
-    environment:
-      - NEXT_PUBLIC_API_URL=http://engine:3000
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+  frontend-test:
+    image: mantra-frontend-test:local
+    build:
+      context: ../mantra-fe
+      dockerfile: Dockerfile
 
-  remote-script:
-    image: ghcr.io/jbflow/mantra-remote-script:latest
-    platform: linux/amd64
-    container_name: mantra-remote-script
-    networks:
-      - mantra-network
-    ports:
-      - "9001:9001"
-    depends_on:
-      liveapi-mock:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import socket; s = socket.socket(); s.connect(('localhost', 9001)); s.close()"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
-
-  liveapi-mock:
+  liveapi-mock-test:
+    image: mantra-liveapi-mock-test:local
     build:
       context: ../LiveAPI-mock
       dockerfile: Dockerfile
-    container_name: mantra-liveapi-mock
-    networks:
-      - mantra-network
-    ports:
-      - "9999:9999"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import Live; Live.Application.get_application().get_document()"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
-    command: ["python", "-c", "import Live; print('✅ LiveAPI-mock service running'); import time; time.sleep(999999)"]
 
-networks:
-  mantra-network:
-    driver: bridge
+  remote-script-test:
+    image: mantra-remote-script-test:local
+    build:
+      context: ../mantra-remote-script
+      dockerfile: Dockerfile
+    volumes:
+      - ../LiveAPI-mock:/opt/liveapi-mock:ro
+    environment:
+      PYTHONPATH: /opt/liveapi-mock
+    command:
+      - sh
+      - -c
+      - python -c "import Live" && python -m pytest --import-mode=importlib --rootdir=tests tests -v

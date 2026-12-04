@@ -1,0 +1,22 @@
+name: Test environment
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Validate documented Make targets
+        run: |
+          make -n test
+          make -n test-protocol test-engine test-frontend test-liveapi-mock test-remote-script
