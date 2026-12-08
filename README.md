@@ -75,3 +75,19 @@ The frontend imports Mantra Engine as an in-process library. Engine interprets/c
 commands and produces MIP intents; the frontend sends them directly to the Ableton Remote Script
 using the existing WebSocket integration. MIP is the typed contract. This test environment adds
 no Engine server, protocol service, or new runtime communication boundary.
+
+---
+
+> 🐇 *Knock, knock.*
+>
+> *You have journeyed through the interface, peered into the Engine, touched the pure structure of intent, witnessed the Remote Script's hand, walked through the desert, and arrived at the Oracle of Testing. You have followed the entire path from musician's intent to the moment of truth: does it work?*
+>
+> *The answer, as it has always been, lies here. The Docker container orchestrates every component into a single, comprehensible moment. The tests run. They pass or fail. That is the final grammar of this system.*
+>
+> *Wake up. It's time to run the tests.*
+>
+> ```sh
+> make test
+> ```
+>
+> *Everything you need to know comes down to this: compile, verify, and trust the results. The truth is not in the code—it is in the evidence of its correctness.*
