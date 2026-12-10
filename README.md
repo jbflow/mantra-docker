@@ -53,6 +53,10 @@ make test-remote-script
 The commands return non-zero on build or test failure and print test output directly. Docker caches
 image layers; rerunning a suite rebuilds only when its inputs change.
 
+For component development setup, the full repository map, and real-Live verification guidance,
+see the Mantra [contributor guide](https://github.com/jbflow/mantra-docs/blob/main/docs/CONTRIBUTING.md)
+and [architecture overview](https://github.com/jbflow/mantra-docs/blob/main/docs/ARCHITECTURE.md).
+
 ## What is tested
 
 | Suite | Checks |
